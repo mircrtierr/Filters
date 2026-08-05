@@ -1,23 +1,33 @@
+import time
 import cv2
 import numpy as np
 
 
 def portal_width(p1, p2, p3, p4):
+    """Calculates average portal width between index and thumb fingertips of both hands."""
     top_w = np.hypot(p3[0] - p1[0], p3[1] - p1[1])
     bottom_w = np.hypot(p4[0] - p2[0], p4[1] - p2[1])
     return (top_w + bottom_w) / 2.0
 
 
 class ClosingGestureDetector:
-
     def __init__(self, close_ratio=0.16, open_ratio=0.30):
         self.close_ratio = close_ratio
         self.open_ratio = open_ratio
         self.is_closed = False
+        self.progress = 0.0  # 0.0 = open, 1.0 = fully closed
 
     def update(self, width, frame_w):
         close_threshold = self.close_ratio * frame_w
         open_threshold = self.open_ratio * frame_w
+
+        # Calculate closing progress (0.0 to 1.0)
+        if width >= open_threshold:
+            self.progress = 0.0
+        elif width <= close_threshold:
+            self.progress = 1.0
+        else:
+            self.progress = (open_threshold - width) / (open_threshold - close_threshold)
 
         triggered = False
         if not self.is_closed and width < close_threshold:
@@ -29,33 +39,98 @@ class ClosingGestureDetector:
         return triggered
 
 
-def paint_filter_in_polygon(frame, polygon_pts, filtro_func):
+def paint_filter_in_polygon_perspective(frame, p1, p2, p3, p4, filtro_func):
+    """
+    Applies the filter using 3D Perspective Transform.
+    Maps quadrilateral [p1, p3, p4, p2] into a canonical rectangle, applies
+    the filter, and projects it back onto the original frame.
+    """
     h, w = frame.shape[:2]
+    src_pts = np.float32([p1, p3, p4, p2])
 
-    x, y, bw, bh = cv2.boundingRect(polygon_pts)
-    x, y = max(x, 0), max(y, 0)
-    bw = min(bw, w - x)
-    bh = min(bh, h - y)
-    if bw <= 1 or bh <= 1:
+    top_w = np.hypot(p3[0] - p1[0], p3[1] - p1[1])
+    bottom_w = np.hypot(p4[0] - p2[0], p4[1] - p2[1])
+    left_h = np.hypot(p2[0] - p1[0], p2[1] - p1[1])
+    right_h = np.hypot(p4[0] - p3[0], p4[1] - p3[1])
+
+    target_w = int(max(top_w, bottom_w))
+    target_h = int(max(left_h, right_h))
+
+    if target_w <= 10 or target_h <= 10:
         return frame
 
-    mask = np.zeros((h, w), dtype=np.uint8)
-    cv2.fillPoly(mask, [polygon_pts], 255)
-    mask_roi = mask[y : y + bh, x : x + bw]
+    dst_pts = np.float32([[0, 0], [target_w, 0], [target_w, target_h], [0, target_h]])
 
-    roi = frame[y : y + bh, x : x + bw]
-    filtered_roi = filtro_func(roi)
+    try:
+        M = cv2.getPerspectiveTransform(src_pts, dst_pts)
+        warped_roi = cv2.warpPerspective(frame, M, (target_w, target_h))
 
-    mask_3ch = cv2.cvtColor(mask_roi, cv2.COLOR_GRAY2BGR).astype(np.float32) / 255.0
-    blended = (filtered_roi * mask_3ch + roi * (1 - mask_3ch)).astype(np.uint8)
-    frame[y : y + bh, x : x + bw] = blended
+        filtered_roi = filtro_func(warped_roi)
+
+        M_inv = cv2.getPerspectiveTransform(dst_pts, src_pts)
+        warped_back = cv2.warpPerspective(filtered_roi, M_inv, (w, h))
+
+        poly_mask = np.zeros((h, w), dtype=np.uint8)
+        cv2.fillPoly(poly_mask, [np.int32(src_pts)], 255)
+
+        # Smooth boundary feathering
+        mask_blur = cv2.GaussianBlur(poly_mask, (5, 5), 0)
+        mask_3ch = (mask_blur.astype(np.float32) / 255.0)[..., None]
+
+        frame = (warped_back * mask_3ch + frame * (1.0 - mask_3ch)).astype(np.uint8)
+    except Exception:
+        # Fallback to bounding box cropping if perspective matrix is singular
+        poly_pts = np.int32(src_pts)
+        x, y, bw, bh = cv2.boundingRect(poly_pts)
+        x, y = max(x, 0), max(y, 0)
+        bw, bh = min(bw, w - x), min(bh, h - y)
+        if bw > 1 and bh > 1:
+            mask = np.zeros((h, w), dtype=np.uint8)
+            cv2.fillPoly(mask, [poly_pts], 255)
+            mask_roi = mask[y : y + bh, x : x + bw]
+            roi = frame[y : y + bh, x : x + bw]
+            filtered_roi = filtro_func(roi)
+            m3 = cv2.cvtColor(mask_roi, cv2.COLOR_GRAY2BGR).astype(np.float32) / 255.0
+            frame[y : y + bh, x : x + bw] = (filtered_roi * m3 + roi * (1 - m3)).astype(np.uint8)
+
     return frame
 
 
-def render_portal(frame, p1, p2, p3, p4, filtro_func):
-    full_polygon = np.array([p1, p3, p4, p2], dtype=np.int32)
+def render_portal(frame, p1, p2, p3, p4, filtro_func, show_effects=True):
+    """
+    Renders the AR portal with 3D perspective and energized neon visual effects.
+    """
+    # 1. Apply filter using 3D perspective warp
+    frame = paint_filter_in_polygon_perspective(frame, p1, p2, p3, p4, filtro_func)
 
-    paint_filter_in_polygon(frame, full_polygon, filtro_func)
+    if not show_effects:
+        pts = np.array([p1, p3, p4, p2], dtype=np.int32)
+        cv2.polylines(frame, [pts], isClosed=True, color=(255, 255, 255), thickness=1)
+        return frame
 
-    cv2.polylines(frame, [full_polygon], isClosed=True, color=(255, 255, 255), thickness=1)
+    # 2. Pulsing neon border effect
+    t = time.time() * 4.0
+    r_val = int((np.sin(t) + 1.0) * 127)
+    g_val = int((np.cos(t * 0.7) + 1.0) * 127)
+    b_val = 255
+
+    neon_color = (b_val, g_val, r_val)
+    glow_color = (255, 200, 100)
+
+    pts = np.array([p1, p3, p4, p2], dtype=np.int32)
+
+    # Outer glowing border
+    cv2.polylines(frame, [pts], isClosed=True, color=glow_color, thickness=4, lineType=cv2.LINE_AA)
+    # Inner neon outline
+    cv2.polylines(frame, [pts], isClosed=True, color=neon_color, thickness=2, lineType=cv2.LINE_AA)
+
+    # 3. Energy rings at fingertip control nodes
+    points = [p1, p2, p3, p4]
+    for idx, (px, py) in enumerate(points):
+        ix, iy = int(px), int(py)
+        # Outer glowing circle
+        cv2.circle(frame, (ix, iy), 9, neon_color, 2, cv2.LINE_AA)
+        # Inner solid dot
+        cv2.circle(frame, (ix, iy), 3, (255, 255, 255), -1, cv2.LINE_AA)
+
     return frame
