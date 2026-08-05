@@ -1,4 +1,5 @@
 import time
+import math
 import cv2
 import numpy as np
 
@@ -134,3 +135,43 @@ def render_portal(frame, p1, p2, p3, p4, filtro_func, show_effects=True):
         cv2.circle(frame, (ix, iy), 3, (255, 255, 255), -1, cv2.LINE_AA)
 
     return frame
+
+
+def render_slingshot_elastic_band(frame, anchor_pt, pull_pt, trajectory_pts, tension_ratio, tension_color):
+    """
+    Renders the Jarvis Slingshot ('Lastik') elastic band, tension glow, and trajectory predictor.
+    """
+    ax, ay = int(anchor_pt[0]), int(anchor_pt[1])
+    px, py = int(pull_pt[0]), int(pull_pt[1])
+
+    # 1. Draw trajectory prediction dots
+    for i, (tx, ty) in enumerate(trajectory_pts):
+        r = max(2, 6 - i // 2)
+        cv2.circle(frame, (tx, ty), r, (0, 255, 255), -1, cv2.LINE_AA)
+
+    # 2. Outer glowing elastic band
+    thickness = int(3 + tension_ratio * 5)
+    cv2.line(frame, (ax, ay), (px, py), (255, 255, 255), thickness + 4, cv2.LINE_AA)
+    cv2.line(frame, (ax, ay), (px, py), tension_color, thickness, cv2.LINE_AA)
+
+    # 3. Anchor node (Base target ring)
+    cv2.circle(frame, (ax, ay), 16, (0, 230, 255), 2, cv2.LINE_AA)
+    cv2.circle(frame, (ax, ay), 4, (255, 255, 255), -1, cv2.LINE_AA)
+
+    # 4. Pull node (Jarvis Energy Charge Orb)
+    orb_r = int(14 + tension_ratio * 12)
+    cv2.circle(frame, (px, py), orb_r, tension_color, 3, cv2.LINE_AA)
+    cv2.circle(frame, (px, py), max(4, orb_r - 6), (255, 255, 255), -1, cv2.LINE_AA)
+
+    # Tension percentage text
+    tension_pct = int(tension_ratio * 100)
+    cv2.putText(
+        frame,
+        f"POWER: {tension_pct}%",
+        (px + 20, py - 10),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.5,
+        tension_color,
+        2,
+        cv2.LINE_AA,
+    )

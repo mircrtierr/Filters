@@ -1,4 +1,6 @@
 import os
+import time
+import threading
 import urllib.request
 import cv2
 import numpy as np
@@ -13,6 +15,56 @@ PINKY_TIP, PINKY_MCP = 20, 17
 
 MODEL_URL = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/latest/hand_landmarker.task"
 MODEL_FILENAME = "hand_landmarker.task"
+
+
+class ThreadedWebcamStream:
+    """
+    Asynchronous threaded webcam reader for maximum FPS performance.
+    Eliminates camera I/O blocking latency in the main loop.
+    """
+    def __init__(self, src=0, width=1280, height=720):
+        self.cap = cv2.VideoCapture(src)
+        if not self.cap.isOpened():
+            raise RuntimeError(f"Could not open camera index {src}.")
+        
+        self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, width)
+        self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
+        
+        self.grabbed, self.frame = self.cap.read()
+        self.started = False
+        self.read_lock = threading.Lock()
+        self.thread = None
+
+    def start(self):
+        if self.started:
+            return self
+        self.started = True
+        self.thread = threading.Thread(target=self._update, daemon=True)
+        self.thread.start()
+        return self
+
+    def _update(self):
+        while self.started:
+            grabbed, frame = self.cap.read()
+            if not grabbed:
+                self.started = False
+                break
+            with self.read_lock:
+                self.grabbed = grabbed
+                self.frame = frame
+            time.sleep(0.005)
+
+    def read(self):
+        with self.read_lock:
+            if self.frame is None:
+                return False, None
+            return self.grabbed, self.frame.copy()
+
+    def stop(self):
+        self.started = False
+        if self.thread is not None and self.thread.is_alive():
+            self.thread.join(timeout=1.0)
+        self.cap.release()
 
 
 class LandmarkPoint:
