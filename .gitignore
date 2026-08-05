@@ -2,9 +2,12 @@ __pycache__/
 *.py[cod]
 
 venv/
-
 .env
 .env.*
 
 .vscode/
 Thumbs.db
+
+# Project generated assets & model files
+hand_landmarker.task
+snapshots/

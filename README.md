@@ -40,7 +40,7 @@ Fully compatible with **Python 3.14.6** and **MediaPipe 1.0.0+ Tasks API**, with
 
 1. Clone the repository:
    ```bash
-   git clone https://github.com/mishu006/Filters.git
+   git clone https://github.com/mircrtierr/Filters.git
    cd Filters
    ```
 
