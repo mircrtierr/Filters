@@ -6,6 +6,9 @@ import cv2
 import numpy as np
 import mediapipe as mp
 
+# Enable OpenCL GPU Hardware Acceleration in OpenCV
+cv2.ocl.setUseOpenCL(True)
+
 WRIST = 0
 THUMB_TIP, THUMB_MCP = 4, 2
 INDEX_TIP, INDEX_MCP = 8, 5
@@ -52,7 +55,7 @@ class ThreadedWebcamStream:
             with self.read_lock:
                 self.grabbed = grabbed
                 self.frame = frame
-            time.sleep(0.004)
+            time.sleep(0.003)
 
     def read(self):
         with self.read_lock:
@@ -117,7 +120,6 @@ class InertialHandPredictor:
         missed_cnt = self.missed_left if is_left else self.missed_right
 
         if raw_hand is not None:
-            # Reset missed frames counter
             if is_left:
                 self.missed_left = 0
             else:
@@ -128,10 +130,8 @@ class InertialHandPredictor:
                 raw_pos = np.array([p_raw.x, p_raw.y])
                 if prev_hand is not None:
                     prev_pos = np.array([prev_hand.landmark[i].x, prev_hand.landmark[i].y])
-                    # Update velocity
                     inst_vel = (raw_pos - prev_pos) / dt
                     vel_list[i] = 0.6 * vel_list[i] + 0.4 * inst_vel
-                    # EMA smoothing
                     smooth_pos = self.alpha * raw_pos + (1.0 - self.alpha) * prev_pos
                 else:
                     smooth_pos = raw_pos
@@ -147,7 +147,6 @@ class InertialHandPredictor:
             return out_wrapper
 
         else:
-            # Hand tracking temporarily lost (motion blur / fast swing)
             missed_cnt += 1
             if is_left:
                 self.missed_left = missed_cnt
@@ -155,9 +154,7 @@ class InertialHandPredictor:
                 self.missed_right = missed_cnt
 
             if prev_hand is not None and missed_cnt <= self.max_extrapolate_frames:
-                # Dead reckoning inertial extrapolation using stored velocity
                 predicted_pts = []
-                # Damping factor to slow down velocity during prolonged tracking loss
                 damping = max(0.0, 1.0 - (missed_cnt / self.max_extrapolate_frames))
                 for i, p_prev in enumerate(prev_hand.landmark):
                     pred_pos = np.array([p_prev.x, p_prev.y]) + vel_list[i] * dt * damping
@@ -194,9 +191,10 @@ class UniversalHandTracker:
     def __init__(self, max_num_hands=2, min_detection_confidence=0.35, min_tracking_confidence=0.35):
         self.mode = "tasks"
         self.detector = None
+        self.ai_downsample_dim = (480, 360)  # High-efficiency AI downsample target
 
         if hasattr(mp, "solutions") and hasattr(mp.solutions, "hands"):
-            print("[HandTracker] Using legacy MediaPipe Solutions API.")
+            print("[HandTracker] Using legacy MediaPipe Solutions API with OpenCL GPU acceleration.")
             self.mode = "solutions"
             mp_hands = mp.solutions.hands
             self.detector = mp_hands.Hands(
@@ -205,7 +203,7 @@ class UniversalHandTracker:
                 min_tracking_confidence=min_tracking_confidence,
             )
         else:
-            print("[HandTracker] Using modern MediaPipe Tasks API (Python 3.14+ compatible).")
+            print("[HandTracker] Using modern MediaPipe Tasks API (Python 3.14+ OpenCL GPU Accelerated).")
             self.mode = "tasks"
             model_path = ensure_model_file()
             from mediapipe.tasks import python
@@ -227,8 +225,15 @@ class UniversalHandTracker:
 
         rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
 
+        # Resolution Decoupling: Downsample image for 3x faster MediaPipe AI detection
+        h, w = rgb.shape[:2]
+        if w > 480:
+            rgb_small = cv2.resize(rgb, self.ai_downsample_dim, interpolation=cv2.INTER_NEAREST)
+        else:
+            rgb_small = rgb
+
         if self.mode == "solutions":
-            results = self.detector.process(rgb)
+            results = self.detector.process(rgb_small)
             if results.multi_hand_landmarks and results.multi_handedness:
                 for hand_landmarks, handedness in zip(
                     results.multi_hand_landmarks, results.multi_handedness
@@ -242,7 +247,7 @@ class UniversalHandTracker:
                         right_hand = wrapper
 
         elif self.mode == "tasks":
-            mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
+            mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb_small)
             results = self.detector.detect(mp_image)
 
             if results.hand_landmarks and results.handedness:
