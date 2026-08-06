@@ -1,77 +1,79 @@
-# Nexus AR System (Python 3.14+ Ready) 🚀
+# Nexus AR System
 
-A high-performance Augmented Reality (AR) interactive suite featuring real-time **Inertial Dead-Reckoning Hand Tracking**, **3D Spatial Portals**, **TouchDesigner-Style Generative Motion Trails**, and a **Kinetic Holographic Slingshot ("Lastik") Physics Engine**.
+A real-time computer vision and spatial AR application featuring 3D perspective portals, touchdesigner-style generative visual motion trails, and a physics-based kinetic slingshot launcher built with OpenCV and MediaPipe.
 
-Fully compatible with **Python 3.14.6** and **MediaPipe 1.0.0+ Tasks API**, with legacy fallback support.
-
----
-
-## ✨ Features & Enhancements
-
-- 🏎️ **Inertial Motion Prediction (`InertialHandPredictor`)**:
-  - **No More Tracking Drops**: Resolves hand disappearance during fast movement and motion blur!
-  - **Dead Reckoning & EMA Smoothing**: Stores landmark velocity vectors ($\vec{v}_x, \vec{v}_y$) and extrapolates positions for 8–10 frames during high-speed swings, keeping the portal and slingshot **100% solid, lock-on, and flicker-free**.
-- 🎨 **TouchDesigner-Style Generative Visual Engine (`TouchDesignerEngine`)**:
-  - **Feedback TOP Decay Accumulation**: Recreates TouchDesigner's iconic `Feedback TOP` operator. Blends current frame with decayed historical frames ($I_{\text{out}} = \alpha I_{\text{curr}} + \beta I_{\text{prev\_decay}}$), producing glowing neon motion trails.
-  - **Chromatic Channel Displacement**: Dynamically shifts RGB channels based on hand velocity and acceleration.
-- ⚡ **High-FPS Asynchronous Pipeline (`ThreadedWebcamStream`)**: Non-blocking background thread camera reader that eliminates camera I/O latency, boosting frame rates up to 60–120+ FPS.
-- 🎯 **Kinetic Holographic Slingshot ("Lastik") Physics Engine**: Spawns 3D glowing energy orbs with elastic tension bands, parabolic trajectory prediction, particle explosions, and wall bounce physics.
-- 🌀 **3D Quad Perspective AR Portal**: 3D spatial warping (`cv2.getPerspectiveTransform`) that projects filters dynamically based on 3D hand orientation.
-- 🎨 **13 Exclusive Visual Filters**: Grid Overlay, Duotone, Halftone, RGB Aberration, Thermal IR, Vintage Sepia, Frosted Glass, Cyberpunk Neon, Digital Matrix Code, Retro 8-Bit Pixel Art, Pencil Sketch, and Warhol Pop Art.
+Compatible with Python 3.14+ (MediaPipe Tasks API) and legacy environments.
 
 ---
 
-## 🛠️ Installation & Execution
+## Features
 
-```powershell
-# Clone repository
-git clone https://github.com/mircrtierr/Filters.git
-cd Filters
-
-# Create & activate environment
-py -m venv venv
-.\venv\Scripts\activate
-
-# Install requirements
-pip install -r requirements.txt
-
-# Run application
-py main.py
-```
+- **Inertial Motion Prediction (`InertialHandPredictor`)**: Tracks velocity vectors and applies dead reckoning to extrapolate landmark positions during fast motion blur, preventing tracking drops.
+- **TouchDesigner Generative Engine (`TouchDesignerEngine`)**: Implements Feedback TOP decay accumulation and chromatic channel displacement for motion trail persistence.
+- **High-FPS Asynchronous Pipeline (`ThreadedWebcamStream`)**: Non-blocking background thread frame capture to eliminate camera I/O latency.
+- **Kinetic Slingshot Physics Engine**: Spawns 3D glowing energy orbs with elastic tension bands, parabolic trajectory prediction, particle explosions, and wall bounce physics.
+- **3D Quad Perspective AR Portal**: Perspective transformation (`cv2.getPerspectiveTransform`) that projects visual filters based on 3D hand quad geometry.
+- **13 Visual Filters**: Grid Overlay, Duotone, Halftone, RGB Aberration, Thermal IR, Vintage Sepia, Frosted Glass, Cyberpunk Neon, Digital Matrix Code, Retro 8-Bit Pixel Art, Pencil Sketch, and Warhol Pop Art.
 
 ---
 
-## 🎮 Controls & Keyboard Shortcuts
+## Installation & Setup
+
+1. Clone the repository:
+   ```bash
+   git clone https://github.com/mircrtierr/Filters.git
+   cd Filters
+   ```
+
+2. Create and activate a virtual environment:
+   ```powershell
+   py -m venv venv
+   .\venv\Scripts\activate
+   ```
+
+3. Install dependencies:
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+4. Run the application:
+   ```powershell
+   py main.py
+   ```
+
+---
+
+## Controls
 
 | Key | Action |
-|-----|--------|
-| **`M`** | Cycle Operating Mode (Portal $\rightarrow$ Slingshot $\rightarrow$ Hybrid) |
-| **`F`** | Toggle **TouchDesigner Generative Trails** ON/OFF |
-| **`C`** | Clear all active launched holographic orbs & TouchDesigner feedback buffers |
-| **`N`** / **`Space`** | Cycle to next AR filter |
-| **`P`** | Cycle to previous AR filter |
-| **`S`** | Save high-res snapshot to `snapshots/` folder |
-| **`H`** | Toggle HUD overlay on/off |
-| **`Q`** / **`ESC`** | Quit application |
+| --- | --- |
+| **M** | Cycle Operating Mode (Portal -> Slingshot -> Hybrid) |
+| **F** | Toggle TouchDesigner Generative Trails ON/OFF |
+| **C** | Clear all active launched orbs and feedback buffers |
+| **N** / **Space** | Cycle to next AR filter |
+| **P** | Cycle to previous AR filter |
+| **S** | Save snapshot to `snapshots/` folder |
+| **H** | Toggle HUD overlay ON/OFF |
+| **Q** / **ESC** | Quit application |
 
 ---
 
-## 📂 Project Structure
+## Project Structure
 
 ```
 Filters/
-├── main.py                  Main loop, mode manager, HUD overlay & keyboard handlers
-├── hand_tracking.py          InertialHandPredictor (Fast Motion), ThreadedWebcamStream, & UniversalHandTracker
-├── touchdesigner_engine.py  Feedback TOP decay, Chromatic Shift, & Generative Motion Trails
-├── physics.py                SlingshotEngine, KineticOrb, & ParticleSystem
-├── geometry.py              3D perspective transform, neon rendering, & elastic band visualizer
-├── filters.py                Digital image processing engine with 13 visual filters
+├── main.py                  Application loop, mode manager, HUD overlay, and keyboard handlers
+├── hand_tracking.py          InertialHandPredictor, ThreadedWebcamStream, and UniversalHandTracker
+├── touchdesigner_engine.py  Feedback TOP decay, Chromatic Shift, and generative trails
+├── physics.py                SlingshotEngine, KineticOrb, and ParticleSystem
+├── geometry.py              3D perspective transform, neon rendering, and elastic band visualizer
+├── filters.py                Image processing engine with 13 visual filters
 ├── requirements.txt          Dependencies (OpenCV, MediaPipe, NumPy)
 └── README.md
 ```
 
 ---
 
-## 📜 License
+## License
 
 This project is licensed under the MIT License.
