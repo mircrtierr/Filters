@@ -52,7 +52,7 @@ class ThreadedWebcamStream:
             with self.read_lock:
                 self.grabbed = grabbed
                 self.frame = frame
-            time.sleep(0.005)
+            time.sleep(0.004)
 
     def read(self):
         with self.read_lock:
@@ -81,6 +81,104 @@ class HandLandmarksWrapper:
         ]
 
 
+class InertialHandPredictor:
+    """
+    Inertial Dead-Reckoning & EMA Motion Smoother.
+    Prevents hand tracking drops during high-speed motion blur by predicting landmark positions.
+    """
+    def __init__(self, alpha=0.55, max_extrapolate_frames=10):
+        self.alpha = alpha
+        self.max_extrapolate_frames = max_extrapolate_frames
+        
+        self.prev_left = None
+        self.prev_right = None
+        
+        self.vel_left = [np.array([0.0, 0.0]) for _ in range(21)]
+        self.vel_right = [np.array([0.0, 0.0]) for _ in range(21)]
+        
+        self.missed_left = 0
+        self.missed_right = 0
+        self.last_time = time.time()
+
+    def update(self, raw_left, raw_right):
+        curr_time = time.time()
+        dt = max(0.001, min(0.1, curr_time - self.last_time))
+        self.last_time = curr_time
+
+        out_left = self._process_hand(raw_left, "left", dt)
+        out_right = self._process_hand(raw_right, "right", dt)
+
+        return out_left, out_right
+
+    def _process_hand(self, raw_hand, hand_type, dt):
+        is_left = (hand_type == "left")
+        prev_hand = self.prev_left if is_left else self.prev_right
+        vel_list = self.vel_left if is_left else self.vel_right
+        missed_cnt = self.missed_left if is_left else self.missed_right
+
+        if raw_hand is not None:
+            # Reset missed frames counter
+            if is_left:
+                self.missed_left = 0
+            else:
+                self.missed_right = 0
+
+            smoothed_pts = []
+            for i, p_raw in enumerate(raw_hand.landmark):
+                raw_pos = np.array([p_raw.x, p_raw.y])
+                if prev_hand is not None:
+                    prev_pos = np.array([prev_hand.landmark[i].x, prev_hand.landmark[i].y])
+                    # Update velocity
+                    inst_vel = (raw_pos - prev_pos) / dt
+                    vel_list[i] = 0.6 * vel_list[i] + 0.4 * inst_vel
+                    # EMA smoothing
+                    smooth_pos = self.alpha * raw_pos + (1.0 - self.alpha) * prev_pos
+                else:
+                    smooth_pos = raw_pos
+                    vel_list[i] = np.array([0.0, 0.0])
+
+                smoothed_pts.append(LandmarkPoint(smooth_pos[0], smooth_pos[1], getattr(p_raw, "z", 0.0)))
+
+            out_wrapper = HandLandmarksWrapper(smoothed_pts)
+            if is_left:
+                self.prev_left = out_wrapper
+            else:
+                self.prev_right = out_wrapper
+            return out_wrapper
+
+        else:
+            # Hand tracking temporarily lost (motion blur / fast swing)
+            missed_cnt += 1
+            if is_left:
+                self.missed_left = missed_cnt
+            else:
+                self.missed_right = missed_cnt
+
+            if prev_hand is not None and missed_cnt <= self.max_extrapolate_frames:
+                # Dead reckoning inertial extrapolation using stored velocity
+                predicted_pts = []
+                # Damping factor to slow down velocity during prolonged tracking loss
+                damping = max(0.0, 1.0 - (missed_cnt / self.max_extrapolate_frames))
+                for i, p_prev in enumerate(prev_hand.landmark):
+                    pred_pos = np.array([p_prev.x, p_prev.y]) + vel_list[i] * dt * damping
+                    pred_pos[0] = max(0.0, min(1.0, pred_pos[0]))
+                    pred_pos[1] = max(0.0, min(1.0, pred_pos[1]))
+                    predicted_pts.append(LandmarkPoint(pred_pos[0], pred_pos[1], p_prev.z))
+
+                out_wrapper = HandLandmarksWrapper(predicted_pts)
+                if is_left:
+                    self.prev_left = out_wrapper
+                else:
+                    self.prev_right = out_wrapper
+                return out_wrapper
+            else:
+                if is_left:
+                    self.prev_left = None
+                else:
+                    self.prev_right = None
+                return None
+
+
 def ensure_model_file(model_path=MODEL_FILENAME):
     if not os.path.exists(model_path):
         print(f"[HandTracker] Model '{model_path}' not found. Downloading from Google Storage...")
@@ -93,7 +191,7 @@ def ensure_model_file(model_path=MODEL_FILENAME):
 
 
 class UniversalHandTracker:
-    def __init__(self, max_num_hands=2, min_detection_confidence=0.6, min_tracking_confidence=0.6):
+    def __init__(self, max_num_hands=2, min_detection_confidence=0.35, min_tracking_confidence=0.35):
         self.mode = "tasks"
         self.detector = None
 
@@ -124,10 +222,6 @@ class UniversalHandTracker:
             self.detector = vision.HandLandmarker.create_from_options(options)
 
     def process(self, frame_bgr, is_flipped=True):
-        """
-        Process a BGR image frame and return (left_hand, right_hand).
-        Each returned object has a `.landmark` list of LandmarkPoint objects.
-        """
         left_hand = None
         right_hand = None
 
