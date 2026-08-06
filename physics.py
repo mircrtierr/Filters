@@ -47,7 +47,6 @@ class ParticleSystem:
             vy = math.sin(angle) * speed
             radius = random.uniform(2, 6)
             life = random.uniform(0.4, 0.9)
-            # Variations of cyan/yellow/magenta
             p_color = color if random.random() > 0.3 else (255, 255, 255)
             self.particles.append(Particle(x, y, vx, vy, p_color, radius, life))
 
@@ -67,7 +66,10 @@ class ParticleSystem:
         self.particles = alive_particles
 
 
-class JarvisHolographicOrb:
+class KineticOrb:
+    """
+    3D Kinetic Holographic Energy Orb with concentric wireframe rings and dynamic trail particles.
+    """
     def __init__(self, x, y, vx=0.0, vy=0.0, radius=22):
         self.x = float(x)
         self.y = float(y)
@@ -141,7 +143,7 @@ class JarvisHolographicOrb:
 
         ix, iy = int(self.x), int(self.y)
 
-        # 1. Draw glowing motion trail
+        # 1. Motion trail
         for idx, (tx, ty) in enumerate(self.trail_history):
             alpha = (idx + 1) / len(self.trail_history)
             r = int(self.radius * 0.4 * alpha)
@@ -151,7 +153,7 @@ class JarvisHolographicOrb:
         cv2.circle(frame, (ix, iy), self.radius + 6, (255, 200, 50), 2, cv2.LINE_AA)
         cv2.circle(frame, (ix, iy), self.radius + 2, (0, 230, 255), 1, cv2.LINE_AA)
 
-        # 3. Jarvis 3D Concentric Rotating Rings
+        # 3. Concentric 3D Rotating Rings
         angle1 = time_sec * 4.0
         angle2 = -time_sec * 6.0
 
@@ -164,6 +166,10 @@ class JarvisHolographicOrb:
 
         # Inner solid glowing core
         cv2.circle(frame, (ix, iy), 6, (255, 255, 255), -1, cv2.LINE_AA)
+
+
+# Compatibility alias
+JarvisHolographicOrb = KineticOrb
 
 
 class SlingshotEngine:
@@ -201,8 +207,8 @@ class SlingshotEngine:
         vx = dx * self.stiffness
         vy = dy * self.stiffness
 
-        # Spawn new Jarvis Holographic Orb at launch position
-        orb = JarvisHolographicOrb(self.anchor_pt[0], self.anchor_pt[1], vx, vy)
+        # Spawn new Kinetic Orb at launch position
+        orb = KineticOrb(self.anchor_pt[0], self.anchor_pt[1], vx, vy)
         self.launched_orbs.append(orb)
 
         # Trigger launch particle burst

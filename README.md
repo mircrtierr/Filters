@@ -1,6 +1,6 @@
-# TouchDesigner AR Portal & Slingshot System (Python 3.14+ Ready) 🚀
+# Nexus AR System (Python 3.14+ Ready) 🚀
 
-A high-performance Augmented Reality (AR) interactive suite featuring real-time **Inertial Dead-Reckoning Hand Tracking**, **3D Spatial Portals**, **TouchDesigner-Style Generative Motion Trails**, and a **Jarvis Holographic Slingshot ("Lastik") Physics Engine**.
+A high-performance Augmented Reality (AR) interactive suite featuring real-time **Inertial Dead-Reckoning Hand Tracking**, **3D Spatial Portals**, **TouchDesigner-Style Generative Motion Trails**, and a **Kinetic Holographic Slingshot ("Lastik") Physics Engine**.
 
 Fully compatible with **Python 3.14.6** and **MediaPipe 1.0.0+ Tasks API**, with legacy fallback support.
 
@@ -15,7 +15,7 @@ Fully compatible with **Python 3.14.6** and **MediaPipe 1.0.0+ Tasks API**, with
   - **Feedback TOP Decay Accumulation**: Recreates TouchDesigner's iconic `Feedback TOP` operator. Blends current frame with decayed historical frames ($I_{\text{out}} = \alpha I_{\text{curr}} + \beta I_{\text{prev\_decay}}$), producing glowing neon motion trails.
   - **Chromatic Channel Displacement**: Dynamically shifts RGB channels based on hand velocity and acceleration.
 - ⚡ **High-FPS Asynchronous Pipeline (`ThreadedWebcamStream`)**: Non-blocking background thread camera reader that eliminates camera I/O latency, boosting frame rates up to 60–120+ FPS.
-- 🎯 **Jarvis Holographic Slingshot ("Lastik") Physics Engine**: Spawns 3D glowing energy orbs with elastic tension bands, parabolic trajectory prediction, particle explosions, and wall bounce physics.
+- 🎯 **Kinetic Holographic Slingshot ("Lastik") Physics Engine**: Spawns 3D glowing energy orbs with elastic tension bands, parabolic trajectory prediction, particle explosions, and wall bounce physics.
 - 🌀 **3D Quad Perspective AR Portal**: 3D spatial warping (`cv2.getPerspectiveTransform`) that projects filters dynamically based on 3D hand orientation.
 - 🎨 **13 Exclusive Visual Filters**: Grid Overlay, Duotone, Halftone, RGB Aberration, Thermal IR, Vintage Sepia, Frosted Glass, Cyberpunk Neon, Digital Matrix Code, Retro 8-Bit Pixel Art, Pencil Sketch, and Warhol Pop Art.
 
@@ -63,7 +63,7 @@ Filters/
 ├── main.py                  Main loop, mode manager, HUD overlay & keyboard handlers
 ├── hand_tracking.py          InertialHandPredictor (Fast Motion), ThreadedWebcamStream, & UniversalHandTracker
 ├── touchdesigner_engine.py  Feedback TOP decay, Chromatic Shift, & Generative Motion Trails
-├── physics.py                SlingshotEngine, JarvisHolographicOrb, & ParticleSystem
+├── physics.py                SlingshotEngine, KineticOrb, & ParticleSystem
 ├── geometry.py              3D perspective transform, neon rendering, & elastic band visualizer
 ├── filters.py                Digital image processing engine with 13 visual filters
 ├── requirements.txt          Dependencies (OpenCV, MediaPipe, NumPy)

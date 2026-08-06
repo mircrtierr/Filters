@@ -13,7 +13,7 @@ from touchdesigner_engine import TouchDesignerEngine
 MODE_PORTAL = 0
 MODE_SLINGSHOT = 1
 MODE_HYBRID = 2
-MODE_NAMES = ["AR Portal Filters", "Jarvis Slingshot ('Lastik')", "Hybrid Portal & Slingshot"]
+MODE_NAMES = ["AR Portal Filters", "Kinetic Slingshot ('Lastik')", "Hybrid Portal & Slingshot"]
 
 
 def draw_hud(frame, current_mode, filtro_index, total_filtros, fps, gesture_detector, hands_detected, active_orbs_count, td_enabled, show_help=True, notification_msg=""):
@@ -28,7 +28,7 @@ def draw_hud(frame, current_mode, filtro_index, total_filtros, fps, gesture_dete
     # Project Title
     cv2.putText(
         frame,
-        "TOUCHDESIGNER AR SYSTEM",
+        "NEXUS AR SYSTEM",
         (15, 32),
         cv2.FONT_HERSHEY_SIMPLEX,
         0.65,
@@ -161,7 +161,7 @@ def draw_hud(frame, current_mode, filtro_index, total_filtros, fps, gesture_dete
 
 def main():
     print("==================================================")
-    print("   TOUCHDESIGNER AR SYSTEM - INERTIAL TRACKING    ")
+    print("   NEXUS AR SYSTEM - INERTIAL MOTION ENGINE       ")
     print("==================================================")
 
     # Start non-blocking threaded camera stream for max FPS
@@ -229,7 +229,7 @@ def main():
 
                 frame = render_portal(frame, p1, p2, p3, p4, FILTROS[filtro_index], show_effects=show_hud)
 
-            # 2. Jarvis Slingshot Mode Logic (Modes 1 & 2)
+            # 2. Kinetic Slingshot Mode Logic (Modes 1 & 2)
             if current_mode in (MODE_SLINGSHOT, MODE_HYBRID):
                 anchor_pt = p1
                 pull_pt = p3
@@ -251,7 +251,7 @@ def main():
                     if was_aiming_last_frame:
                         slingshot_engine.fire()
                         was_aiming_last_frame = False
-                        notification_msg = "JARVIS ORB LAUNCHED!"
+                        notification_msg = "KINETIC ORB LAUNCHED!"
                         notification_time = curr_time
         else:
             if current_mode in (MODE_PORTAL, MODE_HYBRID):
@@ -287,7 +287,7 @@ def main():
                 notification_msg=notification_msg,
             )
 
-        cv2.imshow("TouchDesigner AR System - Python 3.14", frame)
+        cv2.imshow("Nexus AR System - Python 3.14", frame)
         key = cv2.waitKey(1) & 0xFF
 
         if key in (ord("q"), ord("Q"), 27):  # 'q' or ESC to quit
@@ -314,7 +314,7 @@ def main():
             show_hud = not show_hud
         elif key in (ord("s"), ord("S")):  # 's' to capture snapshot
             timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
-            filename = f"snapshots/td_snapshot_{timestamp}.png"
+            filename = f"snapshots/nexus_snapshot_{timestamp}.png"
             cv2.imwrite(filename, frame)
             notification_msg = f"SNAPSHOT SAVED: {filename}"
             notification_time = curr_time

@@ -139,7 +139,7 @@ def render_portal(frame, p1, p2, p3, p4, filtro_func, show_effects=True):
 
 def render_slingshot_elastic_band(frame, anchor_pt, pull_pt, trajectory_pts, tension_ratio, tension_color):
     """
-    Renders the Jarvis Slingshot ('Lastik') elastic band, tension glow, and trajectory predictor.
+    Renders the Kinetic Slingshot ('Lastik') elastic band, tension glow, and trajectory predictor.
     """
     ax, ay = int(anchor_pt[0]), int(anchor_pt[1])
     px, py = int(pull_pt[0]), int(pull_pt[1])
@@ -158,7 +158,7 @@ def render_slingshot_elastic_band(frame, anchor_pt, pull_pt, trajectory_pts, ten
     cv2.circle(frame, (ax, ay), 16, (0, 230, 255), 2, cv2.LINE_AA)
     cv2.circle(frame, (ax, ay), 4, (255, 255, 255), -1, cv2.LINE_AA)
 
-    # 4. Pull node (Jarvis Energy Charge Orb)
+    # 4. Pull node (Kinetic Energy Charge Orb)
     orb_r = int(14 + tension_ratio * 12)
     cv2.circle(frame, (px, py), orb_r, tension_color, 3, cv2.LINE_AA)
     cv2.circle(frame, (px, py), max(4, orb_r - 6), (255, 255, 255), -1, cv2.LINE_AA)
